@@ -105,6 +105,9 @@ describe("session and interface", () => {
     unlock();
     expect(container.querySelectorAll(".revealed-role")).toHaveLength(3);
     expect(container.querySelectorAll(".rogue")).toHaveLength(1);
+    expect(container.querySelector("table")?.textContent).not.toContain(
+      "ENCRYPTED",
+    );
     kill("C");
     advance(750);
     expect(container.querySelectorAll(".revealed-role")).toHaveLength(4);

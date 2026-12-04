@@ -545,7 +545,10 @@ export function App() {
                           {r.votes[id] ? `${id} → ${r.votes[id]}` : "—"}
                         </td>
                       ))}
-                      <td>{state.revealed[id] || "ENCRYPTED"}</td>
+                      <td>
+                        {state.revealed[id] ||
+                          (god ? scenario.roles[id] : "ENCRYPTED")}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -653,7 +656,9 @@ export function App() {
             </button>
             <div className="eyebrow">LEGACY RECOVERY PROTOCOL</div>
             <h2>Emergency override</h2>
-            <p>IDENTITY REGISTRY LOCKED</p>
+            <p>
+              {god ? "IDENTITY REGISTRY DECRYPTED" : "IDENTITY REGISTRY LOCKED"}
+            </p>
             <p>PUBLIC MODULUS: {MODULUS}</p>
             <form
               onSubmit={(e) => {
