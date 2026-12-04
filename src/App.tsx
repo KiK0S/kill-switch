@@ -11,10 +11,10 @@ import {
   TUTORIAL,
   type Scenario,
   type PublicState,
-  type Role,
 } from "./engine/game";
 import "./style.css";
 import catalog from "./puzzles/catalog.json";
+import { Robot } from "./Robot";
 import { RulesModal } from "./RulesModal";
 import { networkLayout, selfVotePath, type BoardSize } from "./networkLayout";
 const read = (key: string, fallback: any) => {
@@ -41,31 +41,6 @@ const emptyStats = () => ({
   bestStreak: 0,
   highest: 1,
 });
-function Robot({ role }: { role?: Role }) {
-  return (
-    <svg viewBox="0 0 80 64" className="robot" aria-hidden="true">
-      <path d="M40 3v9M35 3h10M10 28H5v18h5m60-18h5v18h-5" />
-      <rect x="11" y="13" width="58" height="44" rx="13" />
-      <path d="M25 45h30" />
-      {role === "ROGUE" ? (
-        <path d="m23 24 11 11m0-11L23 35m23-11 11 11m0-11L46 35" />
-      ) : (
-        <>
-          <circle
-            cx={role === "LEFTY" ? 25 : role === "RIGHTY" ? 31 : 28}
-            cy="30"
-            r="4"
-          />
-          <circle
-            cx={role === "LEFTY" ? 47 : role === "RIGHTY" ? 53 : 50}
-            cy="30"
-            r="4"
-          />
-        </>
-      )}
-    </svg>
-  );
-}
 export function App() {
   const [screen, setScreen] = useState<"landing" | "game" | "results">(
       "landing",
@@ -76,7 +51,7 @@ export function App() {
     [seconds, setSeconds] = useState(120),
     [god, setGod] = useState(false),
     [consoleOpen, setConsole] = useState(false),
-    [rulesOpen, setRulesOpen] = useState(false),
+    [rulesOpen, setRulesOpen] = useState(true),
     [notice, setNotice] = useState(""),
     [locked, setLocked] = useState(false),
     [hover, setHover] = useState<string | null>(null),
@@ -279,6 +254,7 @@ export function App() {
     const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
     (
       dialog?.querySelector<HTMLElement>("input") ||
+      dialog?.querySelector<HTMLElement>("[data-dialog-focus]") ||
       dialog?.querySelector<HTMLElement>("button")
     )?.focus();
     const previousOverflow = document.body.style.overflow;
@@ -316,6 +292,7 @@ export function App() {
     round = state.rounds.at(-1)!,
     remaining = state.roster
       .filter((r, i, arr) => arr.indexOf(r) === i)
+      .sort((a, b) => (a === "ROGUE" ? -1 : b === "ROGUE" ? 1 : 0))
       .map((role) => ({
         role,
         count:
@@ -329,16 +306,8 @@ export function App() {
       <header>
         <a className="brand" href="#" onClick={(e) => e.preventDefault()}>
           <span className="brand-icon">⏻</span> KILL SWITCH
-          <span className="edition"> / ARCADE PROTOCOL</span>
         </a>
         <div className="header-actions">
-          <span className="header-meta">
-            {screen === "game"
-              ? god
-                ? "ROOT ACCESS"
-                : "IDENTITY REGISTRY ENCRYPTED"
-              : "HUMAN OVERSIGHT REQUIRED"}
-          </span>
           <button className="rules-trigger" onClick={() => setRulesOpen(true)}>
             RULES <span aria-hidden="true">?</span>
           </button>
@@ -352,7 +321,6 @@ export function App() {
           <div className="hero-symbol">
             <span>⏻</span>
             <i />
-            <b>MANUAL INTERVENTION REQUIRED</b>
           </div>
           <h1>
             KILL
@@ -370,18 +338,6 @@ export function App() {
           </button>
           <div className="landing-foot">
             <span>120 SECONDS</span>
-            <span>NO SECOND CHANCES FOR THE SYSTEM</span>
-          </div>
-          <div className="intro">
-            <span>
-              01 <b>Observe the votes.</b>
-            </span>
-            <span>
-              02 <b>Match the rules.</b>
-            </span>
-            <span>
-              03 <b>Disconnect the rogues.</b>
-            </span>
           </div>
         </main>
       ) : screen === "game" ? (
@@ -417,16 +373,6 @@ export function App() {
               <div className="section-label">
                 SYSTEM COMPOSITION <span>{alive.length} ONLINE</span>
               </div>
-              <h2>
-                {remaining.find((r) => r.role === "ROGUE")?.count} rogue{" "}
-                {remaining.find((r) => r.role === "ROGUE")?.count === 1
-                  ? "identity"
-                  : "identities"}
-                .
-              </h2>
-              <p>
-                Match the votes to the known roles. Disconnect only the rogues.
-              </p>
               <div className="role-list">
                 {remaining.map(({ role, count }) => (
                   <div
@@ -440,11 +386,6 @@ export function App() {
                     <p>{RULES[role]}</p>
                   </div>
                 ))}
-              </div>
-              <div className="rule-note">
-                All legitimate agents obey their rule. <br />
-                Rogues may vote for anyone. <br />
-                Self-votes are legal.
               </div>
             </aside>
             <section className="arena">
@@ -577,17 +518,13 @@ export function App() {
                 }
                 role="status"
               >
-                {notice ||
-                  (stats.levels === 0
-                    ? "Find the rogue by matching votes to the known roles."
-                    : "Votes are evidence. The decision is yours.")}
+                {notice}
               </div>
             </section>
           </div>
           <section className="history">
             <div>
               <div className="section-label">VOTING HISTORY</div>
-              <p>Every vote leaves a trace.</p>
             </div>
             <div className="history-scroll">
               <table>
@@ -688,7 +625,7 @@ export function App() {
         </main>
       )}
       <footer>
-        <span>KILL SWITCH / ALL SYSTEMS OBSERVED</span>
+        <span>KILL SWITCH</span>
         {screen === "game" ? (
           <button
             className="public-key"
@@ -700,14 +637,13 @@ export function App() {
             <span>PUBLIC KEY:</span> <strong>{MODULUS}</strong>{" "}
             <span aria-hidden="true">⌘</span>
           </button>
-        ) : (
-          <span>EVERYONE HAS A RULE.</span>
-        )}
+        ) : null}
       </footer>
       {rulesOpen && (
         <RulesModal
           onClose={() => setRulesOpen(false)}
           inSession={screen === "game"}
+          onPlay={screen === "landing" ? start : undefined}
         />
       )}
       {consoleOpen && (

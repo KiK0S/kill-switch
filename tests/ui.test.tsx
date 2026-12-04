@@ -12,7 +12,14 @@ const click = (selector: string) =>
     el.click();
   });
 const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms));
-const start = () => click(".start");
+const closeTour = () => {
+  if (container.querySelector(".rules-modal"))
+    click('[aria-label="Close rules"]');
+};
+const start = () => {
+  closeTour();
+  click(".start");
+};
 const kill = (id: string) => click(`[aria-label="Disconnect agent ${id}"]`);
 function unlock() {
   click("footer button");
@@ -159,39 +166,102 @@ describe("session and interface", () => {
   });
 });
 
-describe("rules guide", () => {
-  it("opens before play with examples and restores focus on Escape", () => {
+describe("game tour", () => {
+  it("opens on every site visit, even for returning players", () => {
+    expect(container.querySelector(".rules-modal")).not.toBeNull();
+    expect(container.querySelectorAll(".tour-agent")).toHaveLength(3);
+    expect(container.querySelector(".rules-library")).toBeNull();
+    closeTour();
+    localStorage.setItem("played", "true");
+    act(() => root.unmount());
+    root = createRoot(container);
+    act(() => root.render(<App />));
+    expect(container.querySelector(".rules-modal")).not.toBeNull();
+  });
+  it("reopens from Rules and restores keyboard focus on Escape", () => {
+    closeTour();
     const trigger =
       container.querySelector<HTMLButtonElement>(".rules-trigger")!;
     trigger.focus();
     click(".rules-trigger");
-    expect(
-      container.querySelector('[aria-labelledby="rules-title"]'),
-    ).not.toBeNull();
-    expect(container.textContent).toContain("X and Z as rogues");
-    expect(container.textContent).toContain("A → B");
-    expect(container.textContent).toContain("any non-rogue, including itself");
-    expect(container.querySelector(".game")).toBeNull();
+    expect(container.querySelector(".rules-modal")).not.toBeNull();
     act(() =>
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })),
     );
     expect(container.querySelector(".rules-modal")).toBeNull();
     expect(document.activeElement).toBe(trigger);
   });
-  it("keeps the session clock running and dismisses at expiry", () => {
+  it("offers an interactive deduction without changing the real session", () => {
+    click(".tour-next");
+    click('[aria-label="Example: disconnect X"]');
+    expect(container.querySelector(".tour-caption")?.textContent).toContain(
+      "ROGUE · +100",
+    );
+    expect(
+      container.querySelector(".tour-agent.tour-offline")?.textContent,
+    ).toContain("X");
+    expect(container.querySelector(".game")).toBeNull();
+    expect(localStorage.length).toBe(0);
+  });
+  it("explains an incorrect demo choice and lets the player retry", () => {
+    click(".tour-next");
+    click('[aria-label="Example: disconnect Y"]');
+    expect(container.textContent).toContain("NON-ROGUE · −150");
+    click(".tour-retry");
+    expect(container.querySelectorAll(".tour-offline")).toHaveLength(0);
+    click('[aria-label="Example: disconnect Z"]');
+    expect(container.textContent).toContain("ROGUE · +100");
+  });
+  it("demonstrates neighbor updates while keeping the previous vote", () => {
+    click(".tour-next");
+    click(".tour-next");
+    expect(container.querySelector(".tour-history tbody")?.textContent).toBe(
+      "AB",
+    );
+    click(".tour-options button:last-child");
+    expect(container.querySelector(".tour-history tbody")?.textContent).toBe(
+      "ABC",
+    );
+    expect(container.querySelector(".tour-offline")?.textContent).toContain(
+      "B",
+    );
+    click(".tour-options button:nth-child(2)");
+    expect(container.querySelector(".tour-history tbody")?.textContent).toBe(
+      "ACC",
+    );
+  });
+  it("starts a clean timed session after the final tour step", () => {
+    click(".tour-next");
+    click(".tour-next");
+    click(".tour-next");
+    expect(container.textContent).toContain("Beat the clock.");
+    click(".tour-next");
+    expect(container.querySelector(".rules-modal")).toBeNull();
+    expect(container.querySelector(".game")).not.toBeNull();
+    expect(container.querySelector(".clock strong")?.textContent).toBe("02:00");
+    expect(container.querySelector(".hud-number strong")?.textContent).toBe(
+      "0000",
+    );
+  });
+  it("keeps the active session clock running and dismisses at expiry", () => {
     start();
     click(".rules-trigger");
     advance(1000);
-    expect(container.textContent).toContain("01:59");
-    expect(container.textContent).toContain("clock keeps running");
+    expect(container.querySelector(".clock strong")?.textContent).toBe("01:59");
+    expect(container.textContent).toContain("Your session clock is running.");
     advance(119000);
     expect(container.querySelector(".rules-modal")).toBeNull();
     expect(container.querySelector(".results")).not.toBeNull();
   });
-  it("closes via Got it without starting a game", () => {
-    click(".rules-trigger");
-    click(".rules-bottom button");
-    expect(container.querySelector(".rules-modal")).toBeNull();
-    expect(container.querySelector(".landing")).not.toBeNull();
+  it("lists ROGUE first and removes redundant roster copy", () => {
+    start();
+    expect(container.querySelector(".role-row strong")?.textContent).toBe(
+      "ROGUE",
+    );
+    expect(container.querySelector(".roster h2")).toBeNull();
+    expect(container.querySelector(".rule-note")).toBeNull();
+    expect(container.querySelector(".roster")?.textContent).not.toContain(
+      "rogue identity",
+    );
   });
 });

@@ -36,6 +36,8 @@ The inspector is development-only terminal tooling. It prints candidate worlds, 
 
 ## Rules
 
+A short interactive tour opens on every site visit. Finish it to play, close it to skip, or reopen it through Rules. Its practice actions never change the real session.
+
 Agents sit in fixed clockwise identifier order. Directions are from each agent’s point of view, facing the center: LEFTY votes clockwise; RIGHTY votes counterclockwise. Offline agents are skipped. Every connected agent votes simultaneously; self-votes are legal. Roles remain fixed for a level.
 
 LEFTY and RIGHTY follow positional neighbors. NARCISSUS votes for itself. HUNTER targets any surviving rogue; TRAITOR targets any non-rogue, including itself. SWITCH votes left on odd turns and right on even turns. STUBBORN repeats its previous target while that target survives, otherwise choosing any survivor. ROGUE has no behavioral constraint.
