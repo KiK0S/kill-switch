@@ -36,9 +36,9 @@ The inspector is development-only terminal tooling. It prints candidate worlds, 
 
 ## Rules
 
-Agents sit in fixed clockwise identifier order. Left means the next surviving agent counterclockwise; right means clockwise. Offline agents are skipped. Every connected agent votes simultaneously; self-votes are legal. Roles remain fixed for a level.
+Agents sit in fixed clockwise identifier order. Directions are from each agent’s point of view, facing the center: LEFTY votes clockwise; RIGHTY votes counterclockwise. Offline agents are skipped. Every connected agent votes simultaneously; self-votes are legal. Roles remain fixed for a level.
 
-LEFTY and RIGHTY follow positional neighbors. NARCISSUS votes for itself. HUNTER targets any surviving rogue; TRAITOR targets any surviving legitimate agent, including itself. SWITCH votes left on odd turns and right on even turns. STUBBORN repeats its previous target while that target survives, otherwise choosing any survivor. ROGUE has no behavioral constraint.
+LEFTY and RIGHTY follow positional neighbors. NARCISSUS votes for itself. HUNTER targets any surviving rogue; TRAITOR targets any non-rogue, including itself. SWITCH votes left on odd turns and right on even turns. STUBBORN repeats its previous target while that target survives, otherwise choosing any survivor. ROGUE has no behavioral constraint.
 
 Only the player disconnects agents. Disconnecting all rogues wins a level. Disconnecting the last legitimate agent ends the session. A rogue earns 100 points, a legitimate casualty costs 150, completing a level earns 100, and perfect containment adds 200. Personal bests for standard and exploited sessions are separate.
 
@@ -58,6 +58,6 @@ The GitHub Actions workflow runs tests, simulations, and a production build on p
 
 ## Balancing
 
-Start with timed playtests: measure first-move time, first-level completion, casualties, and the level reached before timeout. Aim for comprehension within ten seconds and tutorial completion within ten more. Watch whether players understand counterclockwise ordering and consult history. Adjust bucket filters and role introduction before adding agents. Compare perfect-containment rates across seeds, retire confusing puzzles, regenerate the catalog, and rerun tests and simulations.
+Start with timed playtests: measure first-move time, first-level completion, casualties, and the level reached before timeout. Aim for comprehension within ten seconds and tutorial completion within ten more. Watch whether players understand the direction examples and consult history. Adjust bucket filters and role introduction before adding agents. Compare perfect-containment rates across seeds, retire confusing puzzles, regenerate the catalog, and rerun tests and simulations.
 
 Persisted local data consists of recent puzzle IDs, achievements, and personal bests. After exhausting a difficulty bucket, the session draws unseen hard puzzles before reusing a bucket. There are 12 canonical introductory puzzles; later buckets contain 50 each by default. There is no shared leaderboard or competitive score verification.

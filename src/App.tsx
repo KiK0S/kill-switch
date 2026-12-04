@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import {
   authenticate,
@@ -15,6 +15,8 @@ import {
 } from "./engine/game";
 import "./style.css";
 import catalog from "./puzzles/catalog.json";
+import { RulesModal } from "./RulesModal";
+import { networkLayout, selfVotePath, type BoardSize } from "./networkLayout";
 const read = (key: string, fallback: any) => {
   try {
     return JSON.parse(localStorage.getItem(key) || "null") ?? fallback;
@@ -74,11 +76,48 @@ export function App() {
     [seconds, setSeconds] = useState(120),
     [god, setGod] = useState(false),
     [consoleOpen, setConsole] = useState(false),
+    [rulesOpen, setRulesOpen] = useState(false),
     [notice, setNotice] = useState(""),
     [locked, setLocked] = useState(false),
     [hover, setHover] = useState<string | null>(null),
     [authMessage, setAuthMessage] = useState(""),
     [copied, setCopied] = useState(false);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const [boardSize, setBoardSize] = useState<BoardSize>({
+    width: 540,
+    height: 540,
+    cardWidth: 104,
+    cardHeight: 170,
+  });
+  useLayoutEffect(() => {
+    const board = boardRef.current;
+    if (!board) return;
+    const card = board.querySelector<HTMLElement>(".agent");
+    if (!card) return;
+    const measure = () => {
+      const bounds = board.getBoundingClientRect(),
+        agent = { width: card.offsetWidth, height: card.offsetHeight };
+      if (!bounds.width) return;
+      setBoardSize((previous) =>
+        previous.width === bounds.width &&
+        previous.height === bounds.height &&
+        previous.cardWidth === agent.width &&
+        previous.cardHeight === agent.height
+          ? previous
+          : {
+              width: bounds.width,
+              height: bounds.height,
+              cardWidth: agent.width,
+              cardHeight: agent.height,
+            },
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(board);
+    observer.observe(card);
+    return () => observer.disconnect();
+  }, [screen, state.order.length]);
   const sessionRandom = useRef(random(0));
   const deadline = useRef(0),
     gate = useRef(false),
@@ -91,6 +130,7 @@ export function App() {
     gate.current = true;
     if (timer.current) clearTimeout(timer.current);
     setConsole(false);
+    setRulesOpen(false);
     setScreen("results");
     const s = statsRef.current,
       key = runGod.current ? "best-root" : "best-normal";
@@ -167,6 +207,7 @@ export function App() {
     setNotice("");
     setAuthMessage("");
     setCopied(false);
+    setRulesOpen(false);
     setConsole(false);
     deadline.current = Date.now() + 120000;
     load(select(1));
@@ -233,14 +274,24 @@ export function App() {
     );
   }
   useEffect(() => {
-    if (!consoleOpen) return;
+    if (!consoleOpen && !rulesOpen) return;
     const previous = document.activeElement as HTMLElement;
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
+    (
+      dialog?.querySelector<HTMLElement>("input") ||
+      dialog?.querySelector<HTMLElement>("button")
+    )?.focus();
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setConsole(false);
+      if (e.key === "Escape") {
+        setConsole(false);
+        setRulesOpen(false);
+      }
       if (e.key === "Tab") {
         const elements = Array.from(
           document.querySelectorAll<HTMLElement>(
-            ".console button, .console input",
+            '[role="dialog"] button, [role="dialog"] input',
           ),
         );
         const first = elements[0],
@@ -257,9 +308,10 @@ export function App() {
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previousOverflow;
       previous?.focus();
     };
-  }, [consoleOpen]);
+  }, [consoleOpen, rulesOpen]);
   const alive = state.order.filter((id) => !state.revealed[id]),
     round = state.rounds.at(-1)!,
     remaining = state.roster
@@ -271,11 +323,7 @@ export function App() {
           Object.values(state.revealed).filter((value) => value === role)
             .length,
       }));
-  const points = state.order.map((id, i) => ({
-    id,
-    x: 50 + 38 * Math.sin((i * 2 * Math.PI) / state.order.length),
-    y: 50 - 38 * Math.cos((i * 2 * Math.PI) / state.order.length),
-  }));
+  const { points, radiusX, radiusY } = networkLayout(state.order, boardSize);
   return (
     <div className="app">
       <header>
@@ -283,13 +331,18 @@ export function App() {
           <span className="brand-icon">⏻</span> KILL SWITCH
           <span className="edition"> / ARCADE PROTOCOL</span>
         </a>
-        <span className="header-meta">
-          {screen === "game"
-            ? god
-              ? "ROOT ACCESS"
-              : "IDENTITY REGISTRY ENCRYPTED"
-            : "HUMAN OVERSIGHT REQUIRED"}
-        </span>
+        <div className="header-actions">
+          <span className="header-meta">
+            {screen === "game"
+              ? god
+                ? "ROOT ACCESS"
+                : "IDENTITY REGISTRY ENCRYPTED"
+              : "HUMAN OVERSIGHT REQUIRED"}
+          </span>
+          <button className="rules-trigger" onClick={() => setRulesOpen(true)}>
+            RULES <span aria-hidden="true">?</span>
+          </button>
+        </div>
       </header>
       {screen === "landing" ? (
         <main className="landing">
@@ -364,13 +417,13 @@ export function App() {
               <div className="section-label">
                 SYSTEM COMPOSITION <span>{alive.length} ONLINE</span>
               </div>
-              <h3>
+              <h2>
                 {remaining.find((r) => r.role === "ROGUE")?.count} rogue{" "}
                 {remaining.find((r) => r.role === "ROGUE")?.count === 1
                   ? "identity"
                   : "identities"}
                 .
-              </h3>
+              </h2>
               <p>
                 Match the votes to the known roles. Disconnect only the rogues.
               </p>
@@ -399,18 +452,27 @@ export function App() {
                 <span>
                   OBSERVATION {String(state.rounds.length).padStart(2, "0")}
                 </span>
-                <span>LEFT ↶ · RIGHT ↷</span>
+                <span>LEFT ↷ · RIGHT ↶</span>
               </div>
               <div
+                ref={boardRef}
                 className={
-                  "network " + (state.order.length >= 7 ? "dense" : "")
+                  "network " + (state.order.length >= 6 ? "dense" : "")
                 }
               >
-                <div className="orbit" />
+                <div
+                  className="orbit"
+                  style={{
+                    left: boardSize.width / 2 - radiusX,
+                    top: boardSize.height / 2 - radiusY,
+                    width: radiusX * 2,
+                    height: radiusY * 2,
+                  }}
+                />
                 <svg
                   className="edges"
                   preserveAspectRatio="none"
-                  viewBox="0 0 100 100"
+                  viewBox={`0 0 ${boardSize.width} ${boardSize.height}`}
                   aria-hidden="true"
                 >
                   <defs>
@@ -419,8 +481,8 @@ export function App() {
                       viewBox="0 0 10 10"
                       refX="8"
                       refY="5"
-                      markerWidth="5"
-                      markerHeight="5"
+                      markerWidth="7"
+                      markerHeight="7"
                       orient="auto-start-reverse"
                     >
                       <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor" />
@@ -441,12 +503,12 @@ export function App() {
                           <path
                             key={p.id}
                             className={hover === p.id ? "focused" : ""}
-                            d={`M ${p.x + 5} ${p.y - 4} Q ${p.x + 17} ${p.y - 13} ${p.x + 17} ${p.y + 1} Q ${p.x + 17} ${p.y + 13} ${p.x + 5} ${p.y + 5}`}
+                            d={selfVotePath(p.x, p.y, boardSize)}
                             markerMid="url(#arrow)"
                           />
                         );
-                      const cx = 50 + (p.y - target.y) * 0.18,
-                        cy = 50 + (target.x - p.x) * 0.18;
+                      const cx = boardSize.width / 2 + (p.y - target.y) * 0.18,
+                        cy = boardSize.height / 2 + (target.x - p.x) * 0.18;
                       const mx = (p.x + 2 * cx + target.x) / 4,
                         my = (p.y + 2 * cy + target.y) / 4;
                       return (
@@ -478,7 +540,7 @@ export function App() {
                             ? "legitimate "
                             : "")
                       }
-                      style={{ left: `${p.x}%`, top: `${p.y}%` }}
+                      style={{ left: p.x, top: p.y }}
                       onMouseEnter={() => setHover(p.id)}
                       onMouseLeave={() => setHover(null)}
                     >
@@ -487,7 +549,9 @@ export function App() {
                         <span>{revealed ? "OFFLINE" : "ONLINE"}</span>
                       </div>
                       <Robot role={role} />
-                      {role && <div className="revealed-role">{role}</div>}
+                      <div className="role-slot">
+                        {role && <div className="revealed-role">{role}</div>}
+                      </div>
                       <div className="vote">
                         {revealed
                           ? "DISCONNECTED"
@@ -627,17 +691,25 @@ export function App() {
         <span>KILL SWITCH / ALL SYSTEMS OBSERVED</span>
         {screen === "game" ? (
           <button
+            className="public-key"
             onClick={() => {
               setConsole(true);
               setAuthMessage("");
             }}
           >
-            PUBLIC KEY: {MODULUS} <span>⌘</span>
+            <span>PUBLIC KEY:</span> <strong>{MODULUS}</strong>{" "}
+            <span aria-hidden="true">⌘</span>
           </button>
         ) : (
           <span>EVERYONE HAS A RULE.</span>
         )}
       </footer>
+      {rulesOpen && (
+        <RulesModal
+          onClose={() => setRulesOpen(false)}
+          inSession={screen === "game"}
+        />
+      )}
       {consoleOpen && (
         <div className="modal-backdrop" onClick={() => setConsole(false)}>
           <section
@@ -683,7 +755,6 @@ export function App() {
                   p
                   <input
                     name="p"
-                    autoFocus
                     autoComplete="off"
                     inputMode="numeric"
                     required

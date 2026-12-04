@@ -44,11 +44,11 @@ export type Metrics = {
   validation: "generated-transitions";
 };
 export const RULES: Record<Role, string> = {
-  LEFTY: "Votes one place counterclockwise.",
-  RIGHTY: "Votes one place clockwise.",
+  LEFTY: "Votes one place clockwise.",
+  RIGHTY: "Votes one place counterclockwise.",
   NARCISSUS: "Always votes for itself.",
   HUNTER: "Votes for any surviving rogue.",
-  TRAITOR: "Votes for any surviving legitimate agent.",
+  TRAITOR: "Votes for any non-rogue, including itself.",
   SWITCH: "Left on odd turns. Right on even turns.",
   STUBBORN:
     "Repeats its vote. Any target initially or if its target is offline.",
@@ -75,8 +75,8 @@ export function permitted(
     alive = round.alive,
     pos = alive.indexOf(id);
   if (pos < 0) return [];
-  const left = alive[(pos + alive.length - 1) % alive.length],
-    right = alive[(pos + 1) % alive.length];
+  const left = alive[(pos + 1) % alive.length],
+    right = alive[(pos + alive.length - 1) % alive.length];
   switch (role) {
     case "LEFTY":
       return [left];
@@ -260,7 +260,7 @@ export const TUTORIAL: Scenario = {
   id: "tutorial",
   seed: 1,
   difficulty: 1,
-  roles: { A: "LEFTY", B: "NARCISSUS", C: "ROGUE" },
+  roles: { A: "RIGHTY", B: "NARCISSUS", C: "ROGUE" },
   strategy: 0,
   initial: { A: "C", B: "B", C: "A" },
 };

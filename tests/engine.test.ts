@@ -23,18 +23,18 @@ describe("constraints", () => {
     id: "rules",
     seed: 42,
     difficulty: 1,
-    roles: { A: "LEFTY", B: "ROGUE", C: "NARCISSUS", D: "ROGUE" },
+    roles: { A: "RIGHTY", B: "ROGUE", C: "NARCISSUS", D: "ROGUE" },
     strategy: 0,
   };
   const state = begin(s);
   it("defines every initial role", () => expect(ROLES).toHaveLength(8));
   it.each([
-    ["LEFTY", ["D"]],
-    ["RIGHTY", ["B"]],
+    ["LEFTY", ["B"]],
+    ["RIGHTY", ["D"]],
     ["NARCISSUS", ["A"]],
     ["HUNTER", ["B", "D"]],
     ["TRAITOR", ["A", "C"]],
-    ["SWITCH", ["D"]],
+    ["SWITCH", ["B"]],
     ["STUBBORN", ["A", "B", "C", "D"]],
     ["ROGUE", ["A", "B", "C", "D"]],
   ] as const)("%s permits exactly its documented targets", (role, targets) =>
@@ -42,13 +42,13 @@ describe("constraints", () => {
   );
   it("skips disconnected neighbors while preserving historical order", () => {
     const next = disconnect(s, state, "D").state;
-    expect(permitted("LEFTY", "A", s.roles, next, 1)).toEqual(["C"]);
-    expect(permitted("LEFTY", "A", s.roles, next, 0)).toEqual(["D"]);
-    expect(permitted("LEFTY", "D", s.roles, next, 1)).toEqual([]);
+    expect(permitted("RIGHTY", "A", s.roles, next, 1)).toEqual(["C"]);
+    expect(permitted("RIGHTY", "A", s.roles, next, 0)).toEqual(["D"]);
+    expect(permitted("RIGHTY", "D", s.roles, next, 1)).toEqual([]);
   });
   it("switch alternates on the public turn number", () => {
     const next = disconnect(s, state, "D").state;
-    expect(permitted("SWITCH", "A", s.roles, next, 1)).toEqual(["B"]);
+    expect(permitted("SWITCH", "A", s.roles, next, 1)).toEqual(["C"]);
   });
   it("stubborn repeats surviving targets and falls back when removed", () => {
     const next = disconnect(s, state, "B").state;
@@ -65,7 +65,7 @@ describe("solver and transitions", () => {
   it("publishes a stable multiset order that does not encode identities", () => {
     const swapped = {
       ...TUTORIAL,
-      roles: { A: "NARCISSUS", B: "LEFTY", C: "ROGUE" } as Scenario["roles"],
+      roles: { A: "NARCISSUS", B: "RIGHTY", C: "ROGUE" } as Scenario["roles"],
     };
     expect(begin(swapped).roster).toEqual(begin(TUTORIAL).roster);
   });
@@ -105,7 +105,7 @@ describe("solver and transitions", () => {
     const state = begin(TUTORIAL),
       first = disconnect(TUTORIAL, state, "A");
     expect(first.outcome).toBe("playing");
-    expect(first.state.revealed.A).toBe("LEFTY");
+    expect(first.state.revealed.A).toBe("RIGHTY");
     expect(first.state.rounds[0]).toEqual(state.rounds[0]);
     expect(first.state.rounds).toHaveLength(2);
     expect(disconnect(TUTORIAL, first.state, "B").outcome).toBe("lost");
@@ -133,7 +133,7 @@ describe("solver and transitions", () => {
     const s: Scenario = {
       ...TUTORIAL,
       initial: { A: "C", B: "A", C: "B" },
-      roles: { A: "LEFTY", B: "LEFTY", C: "ROGUE" },
+      roles: { A: "RIGHTY", B: "RIGHTY", C: "ROGUE" },
     };
     expect(validate(s)).toBeNull();
   });

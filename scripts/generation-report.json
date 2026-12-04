@@ -1,10 +1,10 @@
 {
-  "candidates": 103106,
+  "candidates": 103112,
   "accepted": 312,
   "rejected": {
-    "unsolvable": 64480,
-    "equivalent": 38049,
-    "difficulty": 265
+    "unsolvable": 61241,
+    "equivalent": 41308,
+    "difficulty": 251
   },
   "buckets": {
     "1": 12,
@@ -15,6 +15,6 @@
     "6": 50,
     "7": 50
   },
-  "elapsedMs": 2385,
-  "validationMs": 1465
+  "elapsedMs": 2452,
+  "validationMs": 1498
 }

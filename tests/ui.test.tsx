@@ -28,6 +28,13 @@ function unlock() {
   click('[aria-label="Close override"]');
 }
 beforeEach(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
   vi.useFakeTimers();
   localStorage.clear();
   container = document.createElement("div");
@@ -39,6 +46,7 @@ afterEach(() => {
   act(() => root.unmount());
   container.remove();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 describe("session and interface", () => {
   it("starts in one click with no revealed identities and readable votes", () => {
@@ -72,11 +80,11 @@ describe("session and interface", () => {
     kill("A");
     expect(
       container.querySelector(".offline .revealed-role")?.textContent,
-    ).toBe("LEFTY");
+    ).toBe("RIGHTY");
     expect(container.querySelector("table")?.textContent).toContain("T2");
     expect(container.querySelector("table")?.textContent).toContain("A → C");
     expect(container.querySelector(".role-row.empty")?.textContent).toContain(
-      "LEFTY",
+      "RIGHTY",
     );
     advance(260);
     kill("B");
@@ -148,5 +156,42 @@ describe("session and interface", () => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })),
     );
     expect(container.querySelector(".console")).toBeNull();
+  });
+});
+
+describe("rules guide", () => {
+  it("opens before play with examples and restores focus on Escape", () => {
+    const trigger =
+      container.querySelector<HTMLButtonElement>(".rules-trigger")!;
+    trigger.focus();
+    click(".rules-trigger");
+    expect(
+      container.querySelector('[aria-labelledby="rules-title"]'),
+    ).not.toBeNull();
+    expect(container.textContent).toContain("X and Z as rogues");
+    expect(container.textContent).toContain("A → B");
+    expect(container.textContent).toContain("any non-rogue, including itself");
+    expect(container.querySelector(".game")).toBeNull();
+    act(() =>
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })),
+    );
+    expect(container.querySelector(".rules-modal")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+  it("keeps the session clock running and dismisses at expiry", () => {
+    start();
+    click(".rules-trigger");
+    advance(1000);
+    expect(container.textContent).toContain("01:59");
+    expect(container.textContent).toContain("clock keeps running");
+    advance(119000);
+    expect(container.querySelector(".rules-modal")).toBeNull();
+    expect(container.querySelector(".results")).not.toBeNull();
+  });
+  it("closes via Got it without starting a game", () => {
+    click(".rules-trigger");
+    click(".rules-bottom button");
+    expect(container.querySelector(".rules-modal")).toBeNull();
+    expect(container.querySelector(".landing")).not.toBeNull();
   });
 });
