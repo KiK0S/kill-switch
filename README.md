@@ -1,0 +1,63 @@
+🤖
+
+# KILL SWITCH
+
+Everyone has a rule. Except the rogues. A browser arcade deduction game: infer hidden roles from votes and contain as many systems as possible in 120 seconds.
+
+## Run locally
+
+Use Node.js 24 or newer.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the local URL printed by Vite. The application uses no backend, remote fonts, analytics, or runtime API calls. After its assets load, gameplay runs locally. Refreshing offline is not supported by a service worker.
+
+## Development
+
+```sh
+npm test
+npm run build
+npm run preview
+npm run generate             # request 50 puzzles per bucket
+npm run generate -- 150      # increase requested bucket sizes
+npm run simulate             # solver versus 10 random runs per puzzle
+npm run simulate -- 100
+npm run inspect -- tutorial
+npm run inspect -- p-5-500001
+npm run inspect -- 500001 5 AC # seed, difficulty, disconnection sequence
+```
+
+In the development server only, append `?scenario=<catalog-id>` to launch a particular catalog puzzle. Production ignores this parameter.
+
+The inspector is development-only terminal tooling. It prints candidate worlds, possible roles, safe moves, actual assignments, metrics, and outcomes for every available disconnection. Generation replaces the catalog and its report; review both before committing. Limited easy-puzzle diversity means a bucket can contain fewer than the requested count.
+
+## Rules
+
+Agents sit in fixed clockwise identifier order. Left means the next surviving agent counterclockwise; right means clockwise. Offline agents are skipped. Every connected agent votes simultaneously; self-votes are legal. Roles remain fixed for a level.
+
+LEFTY and RIGHTY follow positional neighbors. NARCISSUS votes for itself. HUNTER targets any surviving rogue; TRAITOR targets any surviving legitimate agent, including itself. SWITCH votes left on odd turns and right on even turns. STUBBORN repeats its previous target while that target survives, otherwise choosing any survivor. ROGUE has no behavioral constraint.
+
+Only the player disconnects agents. Disconnecting all rogues wins a level. Disconnecting the last legitimate agent ends the session. A rogue earns 100 points, a legitimate casualty costs 150, completing a level earns 100, and perfect containment adds 200. Personal bests for standard and exploited sessions are separate.
+
+## Engine and validation
+
+`src/engine/game.ts` contains pure rules, seeded observations, public state, transitions, scoring, and exhaustive candidate-world inference. The solver receives only public role counts, stable positions, observations, and revealed roles. It never uses the scenario seed or rogue policy. Constraints return permitted target sets; historical votes use their historical surviving arrangement.
+
+`src/engine/validator.ts` explores every provably safe choice. Accepted puzzles guarantee a perfect-containment path under their generated transitions, and every available safe branch can finish without guessing. This is **not** a guarantee against all legal future rogue behavior. Incorrect choices may create states with no provably safe move.
+
+The offline generator rotates canonical signatures to filter equivalent initial role/vote arrangements. Catalog entries reproduce deterministic future votes from the seed and ordered disconnection history. Hidden data is distinct from public observations, but is inspectable in this client-only casual game. The fictional registry provides no real infrastructure authentication or security.
+
+Difficulty uses agent and rogue counts, initial ambiguity, sequential discovery, and historical information gain. Metadata records world counts, safe moves, forced decisions, perfect paths, depth, role overlap, entropy, reading complexity, random-perfect probability, and states in which history is essential to identify any safe move. Buckets six and seven require at least one such state. Weights in `DIFFICULTY_WEIGHTS` are configurable. These are proxies, not measurements of human effort. Dependency-based roles are not included.
+
+## Deployment
+
+The GitHub Actions workflow runs tests, simulations, and a production build on pull requests and pushes. Successful pushes to `main` deploy the `dist` artifact to GitHub Pages using OIDC. In repository Settings → Pages, select **GitHub Actions** as the source. Relative asset paths support project Pages hosting.
+
+## Balancing
+
+Start with timed playtests: measure first-move time, first-level completion, casualties, and the level reached before timeout. Aim for comprehension within ten seconds and tutorial completion within ten more. Watch whether players understand counterclockwise ordering and consult history. Adjust bucket filters and role introduction before adding agents. Compare perfect-containment rates across seeds, retire confusing puzzles, regenerate the catalog, and rerun tests and simulations.
+
+Persisted local data consists of recent puzzle IDs, achievements, and personal bests. After exhausting a difficulty bucket, the session draws unseen hard puzzles before reusing a bucket. There are 12 canonical introductory puzzles; later buckets contain 50 each by default. There is no shared leaderboard or competitive score verification.
